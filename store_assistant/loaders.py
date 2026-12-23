@@ -17,7 +17,7 @@ CSV_ROWS_PER_PAGE = 20
 class Page:
     text: str
     source: str    # file name shown in citations
-    location: str  # "page 3", "rows 1-20" or "" when a file has no pages
+    location: str  # "page 3", "rows 1-20", a section heading, or ""
 
 
 def _ocr(page: "pymupdf.Page") -> str:
@@ -61,12 +61,35 @@ def _load_csv(data: bytes, name: str) -> list[Page]:
     ]
 
 
+def _load_markdown(data: bytes, name: str) -> list[Page]:
+    """One page per section, so a citation can name the section."""
+    title, heading, lines, pages = "", "", [], []
+
+    def close():
+        if any(line.strip() for line in lines):
+            label = " > ".join(part for part in (title, heading) if part)
+            pages.append(Page(f"{label}\n" + "\n".join(lines).strip(), name, heading))
+        lines.clear()
+
+    for line in data.decode("utf-8-sig", errors="replace").splitlines():
+        if line.startswith("# "):
+            close()
+            title, heading = line[2:].strip(), ""
+        elif line.startswith("## "):
+            close()
+            heading = line[3:].strip()
+        else:
+            lines.append(line)
+    close()
+    return pages
+
+
 def _load_text(data: bytes, name: str) -> list[Page]:
     return [Page(data.decode("utf-8-sig", errors="replace"), name, "")]
 
 
 _LOADERS = {".pdf": _load_pdf, ".docx": _load_docx, ".csv": _load_csv,
-            ".md": _load_text, ".txt": _load_text}
+            ".md": _load_markdown, ".txt": _load_text}
 
 
 def load_bytes(data: bytes, name: str) -> list[Page]:

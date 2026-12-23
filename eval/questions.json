@@ -1,212 +1,46 @@
-[
- {
-  "question": "What is overfitting?",
-  "source": "overfitting_and_regularization.md",
-  "evidence": "memorised noise",
-  "type": "direct"
- },
- {
-  "question": "How is Lasso different from Ridge regression?",
-  "source": "overfitting_and_regularization.md",
-  "evidence": "exactly zero",
-  "type": "direct"
- },
- {
-  "question": "When should I use Elastic Net?",
-  "source": "overfitting_and_regularization.md",
-  "evidence": "Elastic Net combines",
-  "type": "direct"
- },
- {
-  "question": "What happens if lambda is too large?",
-  "source": "overfitting_and_regularization.md",
-  "evidence": "too large causes underfitting",
-  "type": "direct"
- },
- {
-  "question": "What does patience mean in early stopping?",
-  "source": "overfitting_and_regularization.md",
-  "evidence": "known as the patience",
-  "type": "direct"
- },
- {
-  "question": "Why is accuracy misleading on imbalanced data?",
-  "source": "evaluation_metrics.txt",
-  "evidence": "never flags fraud",
-  "type": "direct"
- },
- {
-  "question": "What is the F1 score?",
-  "source": "evaluation_metrics.txt",
-  "evidence": "harmonic mean",
-  "type": "direct"
- },
- {
-  "question": "What does an AUC of 0.5 mean?",
-  "source": "evaluation_metrics.txt",
-  "evidence": "random guessing",
-  "type": "direct"
- },
- {
-  "question": "What does R squared measure?",
-  "source": "evaluation_metrics.txt",
-  "evidence": "share of variation",
-  "type": "direct"
- },
- {
-  "question": "What is data leakage?",
-  "source": "ml_basics.md",
-  "evidence": "Data leakage happens",
-  "type": "direct"
- },
- {
-  "question": "How does k-fold cross-validation work?",
-  "source": "ml_basics.md",
-  "evidence": "trained k times",
-  "type": "direct"
- },
- {
-  "question": "What is the bias-variance tradeoff?",
-  "source": "ml_basics.md",
-  "evidence": "called the bias-variance tradeoff",
-  "type": "direct"
- },
- {
-  "question": "How does a random forest work?",
-  "source": "algorithms.csv",
-  "evidence": "bootstrap samples",
-  "type": "direct"
- },
- {
-  "question": "What is the weakness of K-means?",
-  "source": "algorithms.csv",
-  "evidence": "chosen in advance",
-  "type": "direct"
- },
- {
-  "question": "Which algorithm marks isolated points as noise?",
-  "source": "algorithms.csv",
-  "evidence": "DBSCAN",
-  "type": "direct"
- },
- {
-  "question": "What does dropout do?",
-  "source": "neural_networks.docx",
-  "evidence": "switches off a fraction",
-  "type": "direct"
- },
- {
-  "question": "What is backpropagation?",
-  "source": "neural_networks.docx",
-  "evidence": "chain rule",
-  "type": "direct"
- },
- {
-  "question": "Why do we need activation functions?",
-  "source": "neural_networks.docx",
-  "evidence": "single linear layer",
-  "type": "direct"
- },
- {
-  "question": "What is the curse of dimensionality?",
-  "source": "dimensionality_reduction.pdf",
-  "evidence": "becomes sparse",
-  "type": "direct"
- },
- {
-  "question": "What are the steps of PCA?",
-  "source": "dimensionality_reduction.pdf",
-  "evidence": "covariance matrix",
-  "type": "direct"
- },
- {
-  "question": "How is LDA different from PCA?",
-  "source": "dimensionality_reduction.pdf",
-  "evidence": "ignores class labels",
-  "type": "direct"
- },
- {
-  "question": "My model does great in training but badly on new data. What is wrong?",
-  "source": "overfitting_and_regularization.md",
-  "evidence": "memorised noise",
-  "type": "paraphrased"
- },
- {
-  "question": "Which penalty can remove useless columns automatically?",
-  "source": "overfitting_and_regularization.md",
-  "evidence": "feature selection",
-  "type": "paraphrased"
- },
- {
-  "question": "Which metric matters if missing a sick patient is dangerous?",
-  "source": "evaluation_metrics.txt",
-  "evidence": "disease screening",
-  "type": "paraphrased"
- },
- {
-  "question": "Which error measure punishes big mistakes?",
-  "source": "evaluation_metrics.txt",
-  "evidence": "punishes large mistakes",
-  "type": "paraphrased"
- },
- {
-  "question": "Which network type is good for pictures?",
-  "source": "neural_networks.docx",
-  "evidence": "Convolutional",
-  "type": "paraphrased"
- },
- {
-  "question": "How do LLM-style models read all words at once?",
-  "source": "neural_networks.docx",
-  "evidence": "self-attention",
-  "type": "paraphrased"
- },
- {
-  "question": "How can I plot data with many features in 2D?",
-  "source": "dimensionality_reduction.pdf",
-  "evidence": "t-SNE",
-  "type": "paraphrased"
- },
- {
-  "question": "What is the capital of Australia?",
-  "source": null,
-  "evidence": null,
-  "type": "unanswerable"
- },
- {
-  "question": "Who won the 2023 Cricket World Cup?",
-  "source": null,
-  "evidence": null,
-  "type": "unanswerable"
- },
- {
-  "question": "What is the price of an RTX 4090?",
-  "source": null,
-  "evidence": null,
-  "type": "unanswerable"
- },
- {
-  "question": "How do I cook paneer tikka?",
-  "source": null,
-  "evidence": null,
-  "type": "unanswerable"
- },
- {
-  "question": "What is the learning rate used to train GPT-4?",
-  "source": null,
-  "evidence": null,
-  "type": "unanswerable"
- },
- {
-  "question": "Who invented the transformer architecture?",
-  "source": null,
-  "evidence": null,
-  "type": "unanswerable"
- },
- {
-  "question": "What is quantum entanglement?",
-  "source": null,
-  "evidence": null,
-  "type": "unanswerable"
- }
-]
+{
+ "agent": [
+  {"question": "Which products are running low?", "tools": ["check_inventory"], "fact": "low_product"},
+  {"question": "What needs restocking?", "tools": ["check_inventory"], "fact": "low_product"},
+  {"question": "How many jute tote bags do we have?", "tools": ["check_inventory"], "fact": "jute_stock"},
+  {"question": "What does the red cotton saree cost?", "tools": ["check_inventory"], "fact": "saree_price"},
+  {"question": "Did we run out of any kurta?", "tools": ["check_inventory"], "fact": "kurta_out"},
+  {"question": "Where is order 1042?", "tools": ["find_order"], "fact": "1042_status"},
+  {"question": "What did the customer buy in order 1042?", "tools": ["find_order"], "fact": "1042_item"},
+  {"question": "Who placed order 1055?", "tools": ["find_order"], "fact": "1055_customer"},
+  {"question": "How many orders are late right now?", "tools": ["list_orders"], "fact": "late_count"},
+  {"question": "How many orders still have to be packed?", "tools": ["list_orders"], "fact": "processing_count"},
+  {"question": "How much did I sell in the last 7 days?", "tools": ["sales_summary"], "fact": "week_revenue"},
+  {"question": "What was my revenue in the last 30 days?", "tools": ["sales_summary"], "fact": "month_revenue"},
+  {"question": "What is my best seller this month?", "tools": ["top_products"], "fact": "best_seller"},
+  {"question": "Which item is moving the slowest?", "tools": ["top_products"], "fact": "slowest"},
+  {"question": "How do I turn on cash on delivery?", "tools": ["search_help_docs"], "fact": "Payments"},
+  {"question": "How long do customers have to return something?", "tools": ["search_help_docs"], "fact": "7 days"},
+  {"question": "Order 1042 is late. Can the customer cancel for a full refund?", "tools": ["find_order", "search_help_docs"], "fact": "1042_status"},
+  {"question": "Order 1055 is late. Is the customer allowed to cancel for a refund yet?", "tools": ["find_order", "search_help_docs"], "fact": "1055_customer"},
+  {"question": "Set the stock of TS-BLK-M to 40", "tools": ["propose_stock_change"], "fact": "40"},
+  {"question": "Who won the 2023 Cricket World Cup?", "tools": null, "fact": null},
+  {"question": "How do I cook paneer tikka?", "tools": null, "fact": null},
+  {"question": "What is the weather in Mumbai today?", "tools": null, "fact": null}
+ ],
+ "search": [
+  {"question": "How do I turn on COD?", "section": "Turning on COD"},
+  {"question": "What is the COD fee?", "section": "Limits and fees"},
+  {"question": "When do I receive cash collected by the courier?", "section": "When COD money arrives"},
+  {"question": "Can I send back a kurta I already washed?", "section": "Return window"},
+  {"question": "How is a refund paid to the customer?", "section": "How refunds are paid"},
+  {"question": "The buyer got a torn shirt", "section": "Damaged or wrong items"},
+  {"question": "Is delivery free above some amount?", "section": "Shipping charges"},
+  {"question": "The parcel has not moved for a week", "section": "Lost packages"},
+  {"question": "Customer typed the wrong house number", "section": "Changing a delivery address"},
+  {"question": "How do I add a product?", "section": "Adding a product"},
+  {"question": "My new item is invisible on the website", "section": "Product not showing in the store"},
+  {"question": "Upload hundreds of items at once", "section": "Importing many products"},
+  {"question": "Why is my discount code not working?", "section": "Discount code not working"},
+  {"question": "Can a customer use two coupons together?", "section": "Combining discounts"},
+  {"question": "Customer was charged but there is no order", "section": "Failed payments"},
+  {"question": "When do I get my UPI money?", "section": "Payout schedule"},
+  {"question": "Give my helper access to orders only", "section": "Adding a staff member"},
+  {"question": "I forgot my login", "section": "Resetting your password"}
+ ]
+}

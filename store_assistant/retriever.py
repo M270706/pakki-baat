@@ -25,8 +25,9 @@ def stem(word: str) -> str:
     """Tiny suffix stripper so that "trees" matches "tree"."""
     for suffix in ("ing", "ed", "s"):
         if word.endswith(suffix) and len(word) - len(suffix) >= 3 and not word.endswith("ss"):
-            return word[: -len(suffix)]
-    return word
+            word = word[: -len(suffix)]
+            break
+    return word[:-1] if word.endswith("e") and len(word) > 3 else word  # "update" and "updating" match
 
 
 def tokenize(text: str) -> list[str]:
@@ -145,8 +146,8 @@ class HybridRetriever:
         _, ids = self.index.search(vector, len(self.chunks))
         return [int(i) for i in ids[0] if i >= 0]
 
-    def search(self, query: str, k: int = 4, mode: str = "best", sources: list[str] | None = None) -> list[Chunk]:
-        """Find the k best chunks, optionally only in some files.
+    def search(self, query: str, k: int = 4, mode: str = "best") -> list[Chunk]:
+        """Find the k best chunks.
 
         mode is best (hybrid, then reranked), hybrid, keyword or vector. The last three exist
         for the evaluation.
@@ -160,8 +161,6 @@ class HybridRetriever:
             rankings.append(self._vector_ranking(query))
         scores: dict[int, float] = {}
         for ranking in rankings:
-            if sources:
-                ranking = [i for i in ranking if self.chunks[i].source in sources]
             ranking = ranking[: self.candidates]
             for rank, i in enumerate(ranking, start=1):
                 scores[i] = scores.get(i, 0.0) + 1.0 / (RRF_K + rank)

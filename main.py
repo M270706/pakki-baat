@@ -1,29 +1,25 @@
-"""Command line: python main.py "What is overfitting?" --docs data/sample"""
+"""Command line: python main.py "Which products are running low?" """
 import argparse
 
-from agentic_rag import Assistant
+from store_assistant import Assistant
 
 
 def show(result) -> None:
     print(f"\n{result.answer}\n")
     for number, chunk in result.sources:
         print(f"  [{number}] {chunk.citation}")
-    print("\n" + "\n".join(f"  - {step}" for step in result.trace))
+    print("\n".join(f"  - {step}" for step in result.trace))
+    if result.proposal:
+        print("  - Stock changes can only be confirmed in the app")
     print(f"  ({result.mode}, {result.seconds:.2f}s)\n")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Ask questions about your documents")
+    parser = argparse.ArgumentParser(description="Ask the store assistant")
     parser.add_argument("question", nargs="?", help="leave empty for a chat session")
-    parser.add_argument("--docs", default="data/sample", help="folder of documents")
     args = parser.parse_args()
-
     assistant = Assistant()
-    count = assistant.add_folder(args.docs)
-    if not count:
-        parser.error(f"no readable documents found in {args.docs}")
-    print(f"Indexed {count} chunks | {assistant.brain.name} | {assistant.retriever.mode} search")
-
+    print(f"Model: {assistant.brain.name} | Search: {assistant.retriever.mode}")
     if args.question:
         show(assistant.ask(args.question))
         return
