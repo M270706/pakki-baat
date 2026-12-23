@@ -17,7 +17,7 @@ STOPWORDS = set(
     "a an and are as at be been but by can could did do does for from give had has have how i if in "
     "into is it its let me my not of on or our please should so some such tell than that the their "
     "them then there these they this to us was we were what when where which who why will with would "
-    "you your about explain describe define".split()
+    "you your about say says mention explain describe define".split()
 )
 
 
@@ -67,6 +67,29 @@ class MiniLMEmbedder:
         return self.model.encode(texts, normalize_embeddings=True, convert_to_numpy=True)
 
 
+class Reranker:
+    """A cross-encoder reads the question and a chunk together. Slower than search, but more precise."""
+
+    def __init__(self, model_name: str):
+        from sentence_transformers import CrossEncoder
+
+        self.model = CrossEncoder(model_name)
+
+    def __call__(self, query: str, texts: list[str]) -> list[float]:
+        return list(self.model.predict([(query, text) for text in texts]))
+
+
+def load_reranker(model_name: str):
+    """Return the reranker, or None if it is switched off or can't be loaded."""
+    if not model_name:
+        return None
+    try:
+        return Reranker(model_name)
+    except Exception as exc:
+        log.warning("Reranker unavailable, using search order: %s", exc)
+        return None
+
+
 def load_embedder(model_name: str):
     """Return the embedder, or None (keyword search only) if it can't be loaded."""
     try:
@@ -77,8 +100,9 @@ def load_embedder(model_name: str):
 
 
 class HybridRetriever:
-    def __init__(self, embedder=None, candidates: int = 20):
+    def __init__(self, embedder=None, candidates: int = 20, reranker=None):
         self.embedder = embedder
+        self.reranker = reranker
         self.candidates = candidates
         self.chunks: list[Chunk] = []
         self.bm25 = None
@@ -86,7 +110,7 @@ class HybridRetriever:
 
     @property
     def mode(self) -> str:
-        return "hybrid" if self.embedder else "keyword"
+        return ("hybrid" if self.embedder else "keyword") + (" + reranker" if self.reranker else "")
 
     def add(self, chunks: list[Chunk]) -> int:
         """Index new chunks and return how many were actually new."""
@@ -112,27 +136,39 @@ class HybridRetriever:
         order = np.argsort(-scores, kind="stable")
         # BM25Plus gives every chunk a base score, so keep only real word matches.
         matches = [int(i) for i in order if terms & set(tokenize(self.chunks[i].text))]
-        return matches[: self.candidates]
+        return matches
 
     def _vector_ranking(self, query: str) -> list[int]:
         if self.index is None:
             return []
         vector = np.asarray(self.embedder([query]), dtype="float32")
-        _, ids = self.index.search(vector, min(self.candidates, len(self.chunks)))
+        _, ids = self.index.search(vector, len(self.chunks))
         return [int(i) for i in ids[0] if i >= 0]
 
-    def search(self, query: str, k: int = 4, mode: str = "hybrid") -> list[Chunk]:
-        """mode is hybrid, keyword or vector. The last two exist for the evaluation."""
+    def search(self, query: str, k: int = 4, mode: str = "best", sources: list[str] | None = None) -> list[Chunk]:
+        """Find the k best chunks, optionally only in some files.
+
+        mode is best (hybrid, then reranked), hybrid, keyword or vector. The last three exist
+        for the evaluation.
+        """
         if not self.chunks:
             return []
         rankings = []
-        if mode in ("hybrid", "keyword"):
+        if mode in ("best", "hybrid", "keyword"):
             rankings.append(self._keyword_ranking(query))
-        if mode in ("hybrid", "vector"):
+        if mode in ("best", "hybrid", "vector"):
             rankings.append(self._vector_ranking(query))
         scores: dict[int, float] = {}
         for ranking in rankings:
+            if sources:
+                ranking = [i for i in ranking if self.chunks[i].source in sources]
+            ranking = ranking[: self.candidates]
             for rank, i in enumerate(ranking, start=1):
                 scores[i] = scores.get(i, 0.0) + 1.0 / (RRF_K + rank)
-        best = sorted(scores, key=scores.get, reverse=True)[:k]
+        best = sorted(scores, key=scores.get, reverse=True)
+        if mode == "best" and self.reranker and best:
+            best = best[: self.candidates]
+            rerank = dict(zip(best, self.reranker(query, [self.chunks[i].text for i in best])))
+            best.sort(key=rerank.get, reverse=True)
+        best = best[:k]
         return [self.chunks[i] for i in best]

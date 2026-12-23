@@ -33,11 +33,17 @@ def main() -> None:
     lines = [f"Model: {assistant.brain.name}. Search: {assistant.retriever.mode}. Chunks: {count}.", "",
              "| Search | Questions | Hit@1 | Hit@4 | MRR |", "|---|---|---|---|---|"]
 
-    for mode in (["keyword", "vector", "hybrid"] if assistant.retriever.embedder else ["keyword"]):
+    modes = ["keyword"]
+    if assistant.retriever.embedder:
+        modes += ["vector", "hybrid"]
+    if assistant.retriever.reranker:
+        modes.append("best")
+    for mode in modes:
+        label = "hybrid + reranker" if mode == "best" else mode
         for kind in ("direct", "paraphrased"):
             group = [q for q in answerable if q["type"] == kind]
             ranks = [rank_of(q["evidence"], assistant.retriever.search(q["question"], 4, mode)) for q in group]
-            lines.append(f"| {mode} | {kind} ({len(group)}) | {sum(r == 1 for r in ranks) / len(group):.0%} "
+            lines.append(f"| {label} | {kind} ({len(group)}) | {sum(r == 1 for r in ranks) / len(group):.0%} "
                          f"| {sum(r is not None for r in ranks) / len(group):.0%} "
                          f"| {sum(1 / r for r in ranks if r) / len(group):.2f} |")
 

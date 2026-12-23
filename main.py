@@ -27,8 +27,10 @@ def main() -> None:
     if args.question:
         show(assistant.ask(args.question))
         return
+    history = []
     while question := input("Question (Enter to quit): ").strip():
-        show(assistant.ask(question))
+        history.append(assistant.ask(question, history))
+        show(history[-1])
 
 
 if __name__ == "__main__":
