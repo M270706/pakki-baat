@@ -7,7 +7,7 @@ from store_assistant.loaders import SUPPORTED
 from store_assistant.retriever import load_embedder, load_reranker
 from store_assistant.store import create_demo_store
 
-st.set_page_config(page_title="Store Assistant", page_icon="🛍️", layout="wide")
+st.set_page_config(page_title="Pakki Baat", page_icon="🛍️", layout="wide")
 EXAMPLES = ["Which products are running low?", "Order 1042 is late. Can the customer get a refund?",
             "How much did I sell this week?", "How do I turn on COD?"]
 
@@ -119,7 +119,8 @@ with st.sidebar:
         st.warning("Offline mode follows fixed rules. For real reasoning, add GROQ_API_KEY to the .env file "
                    "and restart the app.")
 
-st.title("Store Assistant")
+st.title("Pakki Baat")
+st.caption("The store assistant that checks before it answers")
 if view == "Assistant":
     chat_view()
 else:

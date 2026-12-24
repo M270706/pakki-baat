@@ -1,6 +1,6 @@
-# Agentic Store Assistant
+# Pakki Baat (पक्की बात)
 
-An AI assistant for small online stores. It decides for itself whether a question needs **live store data**, the **help documents** or **both**, then checks its answer before showing it.
+*Pakki baat* is Hindi for "that's certain". It is an agentic AI assistant for small online stores. It decides for itself whether a question needs **live store data**, the **help documents** or **both**, then checks its answer before showing it.
 
 > "Order 1042 is late. Can the customer get a refund?"
 

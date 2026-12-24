@@ -15,7 +15,7 @@ def show(result) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Ask the store assistant")
+    parser = argparse.ArgumentParser(description="Pakki Baat: ask the store assistant")
     parser.add_argument("question", nargs="?", help="leave empty for a chat session")
     args = parser.parse_args()
     assistant = Assistant()
