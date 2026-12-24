@@ -1,16 +1,22 @@
 # Pakki Baat (पक्की बात)
 
-*Pakki baat* is Hindi for "that's certain". It is an agentic AI assistant for small online stores. It decides for itself whether a question needs **live store data**, the **help documents** or **both**, then checks its answer before showing it.
+In Hindi, *pakki baat* is what you say when you're sure about something. That's the idea here: an assistant for small online shops that looks things up and checks itself before it answers.
+
+**Try it:** [pakki-baat.streamlit.app](https://pakki-baat.streamlit.app)
+
+Say a shop owner asks:
 
 > "Order 1042 is late. Can the customer get a refund?"
 
-To answer that, it looks up the order, finds the refund policy and applies one to the other, with the policy cited.
+You can't answer that from the orders alone, or from the refund policy alone. You need both. Pakki Baat finds the order, reads the policy, puts the two together and shows you which rule it used.
 
-![The assistant answering from an order and a policy](docs/screenshot.png)
+![Pakki Baat answering the refund question](docs/screenshot.png)
 
-The store, products, customers and orders are made-up demo data. Inspired by assistants such as Shopify Sidekick, and not connected to Shopify.
+The shop isn't real. We made up the products, customers and orders so there'd be something to ask about. The idea came from Shopify's Sidekick, but this project has no connection to Shopify.
 
 ## How it works
+
+The model gets a question and a set of tools. It picks one, looks at what comes back, and decides if it needs another. Once it has an answer, a second check compares that answer with what the tools returned. If they don't match, it gets one more try. If that fails too, it says it couldn't find the answer.
 
 ```mermaid
 flowchart LR
@@ -23,24 +29,28 @@ flowchart LR
     C -- no, second time --> N[Say not found]
 ```
 
-| Tool | What it does |
+These are the tools it can pick from:
+
+| Tool | What it's for |
 |---|---|
-| `check_inventory` | Stock, prices, reorder levels, recent sales |
-| `find_order` | One order with items, payment and days late |
-| `list_orders` | Orders by status, customer or lateness |
-| `sales_summary` | Revenue and orders, compared with the period before |
-| `top_products` | Best and worst sellers |
-| `search_help_docs` | RAG over the policies and guides, with citations |
-| `propose_stock_change` | Prepares an update for the merchant to confirm |
+| `check_inventory` | What's in stock, what it costs and what's running low |
+| `find_order` | Everything about one order, including how late it is |
+| `list_orders` | Orders by status or customer, or just the late ones |
+| `sales_summary` | How much was sold, and how that compares with the period before |
+| `top_products` | What sells best and what doesn't |
+| `search_help_docs` | Looks through the shop's policies and guides |
+| `propose_stock_change` | Gets a stock update ready for the owner to confirm |
 
-## Safety
+## What it can't do
 
-- The agent's queries run on a **read-only** database connection.
-- Stock changes need a **Confirm** click, and are rejected if the stock changed in the meantime.
-- The model never writes SQL. It can only call fixed tools with checked arguments.
-- Tool use is capped at four rounds for each question.
+We didn't want an AI changing a shop's data on its own, so:
 
-## Run it
+- It reads the database through a **read-only** connection.
+- Stock only changes when the owner clicks **Confirm**. If the stock moved in the meantime, the update is refused.
+- It never writes its own SQL. It can only use the tools above, and their inputs are checked.
+- It gets four rounds of tool use per question, so it can't go round in circles.
+
+## Run it yourself
 
 ```bash
 python -m venv .venv
@@ -50,36 +60,40 @@ cp .env.example .env             # then add a free key from console.groq.com
 streamlit run app.py
 ```
 
-The first run creates the demo database and downloads the search models. Without a key the app uses offline mode, which follows fixed rules.
+The first start takes a while because it downloads the search models. You can skip the Groq key, but then you get offline mode, which follows simple rules and doesn't really reason.
 
-**See the live data work:** open *Store data*, click *Simulate a customer order*, then ask about that order in the chat.
+To see that the data is live, open **Store data**, click **Simulate a customer order**, then go back to the chat and ask about that order.
 
-## Search
+## Finding the right policy
 
-Help documents are split by section. BM25 keyword search and MiniLM vector search (FAISS) are merged with Reciprocal Rank Fusion, then a cross-encoder reranks the results. You can also upload your own PDF, DOCX, CSV, Markdown or text files.
+Each guide is split into sections, so an answer can point to the exact one. We search in two ways: BM25 matches the actual words, and MiniLM embeddings (in FAISS) match the meaning. Reciprocal Rank Fusion combines the two lists, and a cross-encoder puts the best matches on top.
 
-## Evaluation
+You can also upload your own PDF, Word, CSV, Markdown or text files and ask about those.
 
-`python eval/run_eval.py` checks 22 store questions (right tools, true value from the database, off-topic questions refused) and 18 help searches (keyword, vector, hybrid and reranked). Results go to [eval/results.md](eval/results.md). The set is small, so treat it as a check and not a benchmark.
+## Does it work?
 
-## Project structure
+Run `python eval/run_eval.py` to find out. It asks 22 shop questions and checks three things: did it use the right tools, does the answer contain the real number from the database, and does it turn down questions that have nothing to do with the shop? It also runs 18 searches to compare the search methods.
+
+The results are saved in [eval/results.md](eval/results.md). It's a small test, so it tells you if something is broken, not how the assistant would do in a real shop.
+
+## Where things are
 
 ```
 store_assistant/
-  store.py       demo database and every query
-  tools.py       tools the agent can call, with argument checks
-  agent.py       the LangGraph workflow
-  llm.py         prompts and the Groq / Ollama client
-  offline.py     rules used when there is no model
-  retriever.py   hybrid search and reranking
-  loaders.py     file reading
-  assistant.py   connects everything
-data/help_docs/  store policies and guides
+  store.py       the demo shop and all its database queries
+  tools.py       the tools the model can use
+  agent.py       the LangGraph loop
+  llm.py         prompts, and the connection to Groq or Ollama
+  offline.py     simple rules for when there's no model
+  retriever.py   search and reranking
+  loaders.py     reads PDFs, Word files and so on
+  assistant.py   ties it all together
+data/help_docs/  the shop's policies and guides
 eval/  tests/  app.py  main.py
 ```
 
-## Limits
+## What's missing
 
-- One store, one user and no login.
-- The answer check is done by a language model, so it can miss mistakes.
-- Offline mode understands common wordings only.
+- It's one shop with one user, and there's no login.
+- The final check is also done by an AI model, so a mistake can still get through.
+- Offline mode only understands common ways of asking.

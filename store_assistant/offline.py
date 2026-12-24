@@ -5,18 +5,18 @@ from types import SimpleNamespace
 from .retriever import tokenize
 
 NOT_FOUND = "I couldn't find that in your store data or help documents."
-HELP = """You can ask me things like:
+HELP = """Ask me the way you'd ask someone who works in your shop. For example:
 
 - **Stock:** "Which products are running low?"
 - **Orders:** "Where is order 1042?", "Show late orders"
 - **Sales:** "How much did I sell this week?", "What are my best sellers?"
-- **Policies and setup:** "How do I turn on COD?"
-- **Both together:** "Order 1042 is late. Can the customer get a refund?"
-- **Updates:** "Set stock of TS-BLK-M to 40" (you confirm before anything changes)"""
+- **Policies and how-tos:** "How do I turn on COD?"
+- **A bit of both:** "Order 1042 is late. Can the customer get a refund?"
+- **Changing stock:** "Set stock of TS-BLK-M to 40" (nothing changes until you confirm)"""
 _SMALL_TALK = [
-    (r"(hi+|hello|hey+|namaste|good (morning|afternoon|evening))( there)?", 'Hi! Ask me about your stock, orders, sales or store policies. Type "help" for examples.'),
+    (r"(hi+|hello|hey+|namaste|good (morning|afternoon|evening))( there)?", 'Hi! What would you like to know about your shop? Type "help" if you want some ideas.'),
     (r"(ok(ay)? )?(thanks?|thank you|thx)( (a lot|so much|very much))?", "You're welcome!"),
-    (r"(ok(ay)?|cool|great|nice|got it|bye|goodbye)", "Great. I'm here if you need anything else."),
+    (r"(ok(ay)?|cool|great|nice|got it|bye|goodbye)", "Okay! Ask me if anything else comes up."),
     (r"(help|help me|what can you do|what can i ask( you)?|who are you|how are you)", HELP),
 ]
 _FILLER = set(tokenize(

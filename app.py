@@ -12,7 +12,7 @@ EXAMPLES = ["Which products are running low?", "Order 1042 is late. Can the cust
             "How much did I sell this week?", "How do I turn on COD?"]
 
 
-@st.cache_resource(show_spinner="Loading the search models...")
+@st.cache_resource(show_spinner="Getting things ready. The first time takes a minute...")
 def get_models():
     settings = Settings()
     embedder = load_embedder(settings.embedding_model)
@@ -36,11 +36,11 @@ def show_proposal(position: int, proposal: dict) -> None:
     confirm, cancel, _ = st.columns([1, 1, 4])
     if confirm.button("Confirm", key=f"yes{position}", type="primary"):
         done = store.set_stock(proposal["sku"], proposal["old"], proposal["new"])
-        state.decided[position] = ("Stock updated." if done else
-                                   "Not updated: the stock changed in the meantime. Please ask again.")
+        state.decided[position] = ("Done, the stock is updated." if done else
+                                   "The stock changed while you were deciding, so nothing was updated. Please ask again.")
         st.rerun()
     if cancel.button("Cancel", key=f"no{position}"):
-        state.decided[position] = "Cancelled. Nothing was changed."
+        state.decided[position] = "Okay, nothing was changed."
         st.rerun()
 
 
@@ -49,11 +49,11 @@ def show_result(position: int, result) -> None:
     if result.proposal:
         show_proposal(position, result.proposal)
     if result.sources:
-        with st.expander(f"Help pages used ({len(result.sources)})"):
+        with st.expander(f"Where this came from ({len(result.sources)})"):
             for number, chunk in result.sources:
                 st.markdown(f"**[{number}] {chunk.citation}**")
                 st.text(chunk.text)
-    with st.expander(f"How the agent worked ({result.seconds:.1f}s, {result.mode})"):
+    with st.expander(f"How it got this answer ({result.seconds:.1f}s, {result.mode})"):
         for step in result.trace:
             st.text(f"• {step}")
 
@@ -64,7 +64,7 @@ def chat_view() -> None:
             st.markdown(question)
         with st.chat_message("assistant"):
             show_result(position, result)
-    question = st.chat_input("Ask about stock, orders, sales or store policies")
+    question = st.chat_input("Ask about your stock, orders, sales or policies")
     if not state.chat and not question:
         columns = st.columns(2)
         for number, example in enumerate(EXAMPLES):
@@ -73,17 +73,17 @@ def chat_view() -> None:
     if question:
         with st.chat_message("user"):
             st.markdown(question)
-        with st.chat_message("assistant"), st.spinner("Checking your store..."):
+        with st.chat_message("assistant"), st.spinner("Let me check..."):
             result = assistant.ask(question, [r for _, r in state.chat])
         state.chat.append((question, result))
         st.rerun()
 
 
 def store_view() -> None:
-    st.caption("This is the live database the assistant reads. Change something here, then ask about it in the chat.")
+    st.caption("This is what the assistant sees. Change something here, then ask about it in the chat.")
     if st.button("Simulate a customer order"):
         order_id = store.place_demo_order()
-        st.success(f"Order {order_id} was placed. Try asking: Where is order {order_id}?")
+        st.success(f"Order {order_id} just came in. Go to the chat and ask: Where is order {order_id}?")
     st.subheader("Products")
     st.dataframe(store.products(), hide_index=True, width="stretch")
     st.subheader("Latest orders")
@@ -98,7 +98,7 @@ with st.sidebar:
     st.metric("Products running low", len(store.products(only_low=True)))
     st.metric("Late orders", len(store.orders(late_only=True)))
     st.divider()
-    for upload in st.file_uploader("Add your own help documents", type=[s[1:] for s in SUPPORTED],
+    for upload in st.file_uploader("Add your own policies or guides", type=[s[1:] for s in SUPPORTED],
                                    accept_multiple_files=True) or []:
         if upload.file_id not in state.seen:
             state.seen.add(upload.file_id)
@@ -112,15 +112,15 @@ with st.sidebar:
         create_demo_store(store.path)
         state.chat, state.decided = [], {}
         st.rerun()
-    st.caption("Demo store with made-up products, customers and orders.")
+    st.caption("This is a demo shop. The products, customers and orders are made up.")
     st.caption(f"Model: {assistant.brain.name}")
     st.caption(f"Search: {assistant.retriever.mode}")
     if assistant.brain.name == "offline":
-        st.warning("Offline mode follows fixed rules. For real reasoning, add GROQ_API_KEY to the .env file "
-                   "and restart the app.")
+        st.warning("No AI model is connected, so answers follow simple rules. To connect one, add GROQ_API_KEY "
+                   "to the .env file (or to Secrets on Streamlit Cloud) and restart the app.")
 
 st.title("Pakki Baat")
-st.caption("The store assistant that checks before it answers")
+st.caption("Ask about your shop. It looks things up and checks before it answers.")
 if view == "Assistant":
     chat_view()
 else:
