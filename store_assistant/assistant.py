@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 from .agent import build_agent
 from .config import Settings
-from .llm import load_brain
+from .llm import RateLimited, load_brain
 from .loaders import load_bytes, load_folder
 from .offline import NOT_FOUND, OfflineBrain, small_talk
 from .retriever import Chunk, HybridRetriever, load_embedder, load_reranker, split_pages
@@ -74,7 +74,8 @@ class Assistant:
                 raise
             # Bad key, rate limit or no internet: use the offline rules instead of crashing.
             log.warning("LLM call failed: %s", exc)
-            notes, brain = [f"{brain.name} failed ({type(exc).__name__}), used offline mode"], OfflineBrain()
+            reason = str(exc) if isinstance(exc, RateLimited) else f"{brain.name} failed ({type(exc).__name__})"
+            notes, brain = [f"{reason}. Used offline mode instead"], OfflineBrain()
             state = build_agent(self.toolbox, brain, self.settings).invoke(inputs)
         return Result(question, state["answer"], state.get("results", []), notes + state["trace"],
                       time.perf_counter() - start, brain.name)

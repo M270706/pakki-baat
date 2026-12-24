@@ -18,6 +18,7 @@ class Settings:
     llm_provider: str = _env("LLM_PROVIDER", "auto")  # auto | groq | ollama | offline
     groq_api_key: str = _env("GROQ_API_KEY", "")
     groq_model: str = _env("GROQ_MODEL", "openai/gpt-oss-20b")
+    groq_check_model: str = _env("GROQ_CHECK_MODEL", "openai/gpt-oss-120b")  # checks each answer
     ollama_url: str = _env("OLLAMA_URL", "http://localhost:11434")
     ollama_model: str = _env("OLLAMA_MODEL", "qwen3:4b")  # must support tool calling
     embedding_model: str = _env("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")

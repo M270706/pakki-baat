@@ -211,7 +211,7 @@ def test_small_talk():
 def test_llm_messages_and_tool_calls(make):
     sent = []
 
-    def chat(messages, tools=None):
+    def chat(messages, tools=None, max_tokens=0):
         sent.append((messages, tools))
         if tools and len(sent) == 1:
             return {"content": None, "tool_calls": [{"id": "x", "function": {
@@ -229,7 +229,7 @@ def test_failed_llm_falls_back_to_offline(make):
         raise ConnectionError("no internet")
 
     result = make(LLMBrain(broken, "groq")).ask("Where is order 1042?")
-    assert result.mode == "offline" and "5 days late" in result.answer and "used offline mode" in result.trace[0]
+    assert result.mode == "offline" and "5 days late" in result.answer and "offline mode" in result.trace[0]
 
 
 def test_rate_limit_is_retried(monkeypatch):
@@ -245,8 +245,33 @@ def test_rate_limit_is_retried(monkeypatch):
 
     replies, waits = [Reply(429), Reply(200)], []
     monkeypatch.setattr(llm.requests, "post", lambda *a, **k: replies.pop(0))
-    monkeypatch.setattr(llm.time, "sleep", waits.append)
-    assert ChatAPI("http://x", "m")([])["content"] == "ok" and waits == [1.5]
+    monkeypatch.setattr(llm.time, "sleep", lambda s: s and waits.append(s))
+    assert ChatAPI("http://x", "m")([])["content"] == "ok" and waits == [2.0]
+
+
+def test_long_rate_limit_stops_at_once(monkeypatch, make):
+    class Reply:
+        status_code, text, headers = 429, "", {"retry-after": "600"}
+
+    calls = []
+    monkeypatch.setattr(llm.requests, "post", lambda *a, **k: calls.append(1) or Reply())
+    result = make(LLMBrain(ChatAPI("http://x", "m"), "groq")).ask("Where is order 1042?")
+    assert len(calls) == 1 and result.mode == "offline" and "free limit" in result.trace[0]
+
+
+def test_a_second_model_checks_the_answer(make):
+    used = []
+
+    def answer(messages, tools=None, max_tokens=0):
+        used.append("main")
+        return {"content": "Done.", "tool_calls": [{"function": {"name": "sales_summary", "arguments": "{}"}}] if len(used) == 1 else None}
+
+    def checker(messages, tools=None, max_tokens=0):
+        used.append("checker")
+        return {"content": "SUPPORTED"}
+
+    assert make(LLMBrain(answer, "fake", checker)).ask("sales?").answer == "Done."
+    assert used == ["main", "main", "checker"]
 
 
 def test_missing_groq_key_is_reported():

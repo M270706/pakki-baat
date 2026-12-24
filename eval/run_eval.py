@@ -3,15 +3,15 @@
 Agent:  did it call the right tools, and does the answer contain the true value from the database?
 Search: was the right help section first (Hit@1) or in the top three (Hit@3)?
 Uses its own copy of the demo store, so your changes in the app don't affect it.
+If the free limit runs out, run it again later and it continues. Add --fresh to start over.
 """
 import json
-import statistics
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+PROGRESS = ROOT / "eval/progress.json"
 sys.path.insert(0, str(ROOT))
 
 from store_assistant import Assistant  # noqa: E402
@@ -41,39 +41,64 @@ def simple(text: str) -> str:
     return " ".join(text.replace(",", "").replace("*", "").replace("\u202f", " ").replace("\u2011", "-").lower().split())
 
 
+def load_progress(model: str) -> dict:
+    """Answers from an unfinished run with the same model."""
+    if "--fresh" not in sys.argv and PROGRESS.exists():
+        saved = json.loads(PROGRESS.read_text())
+        if saved["model"] == model:
+            return saved["answers"]
+    return {}
+
+
+def ask_all(assistant, questions: list[dict]) -> dict | None:
+    """Ask every question. Returns None if the free limit runs out; progress is kept for next time."""
+    facts, name = expected_facts(assistant.store), assistant.brain.name
+    done = load_progress(name)
+    if done:
+        print(f"Continuing: {len(done)} of {len(questions)} questions were already answered")
+    for number, q in enumerate(questions, 1):
+        if q["question"] in done:
+            continue
+        print(f"[{number}/{len(questions)}] {q['question']}", flush=True)
+        result = assistant.ask(q["question"])
+        if result.mode != name:
+            print(f"\nStopped: {result.trace[0]}\n{len(done)} of {len(questions)} answers are saved. "
+                  "Run the same command later and it will continue from here.")
+            return None
+        if q["tools"]:
+            tools_ok = set(q["tools"]) <= set(result.tools)
+            answer_ok = simple(facts.get(q["fact"], q["fact"])) in simple(result.answer)
+        else:
+            tools_ok, answer_ok = True, NOT_FOUND in result.answer
+        done[q["question"]] = {"tools_ok": tools_ok, "answer_ok": answer_ok, "tools": result.tools, "answer": result.answer}
+        PROGRESS.write_text(json.dumps({"model": name, "answers": done}, ensure_ascii=False, indent=1))
+    return done
+
+
 def main() -> None:
     data = json.loads((ROOT / "eval/questions.json").read_text())
     with tempfile.TemporaryDirectory() as folder:
         assistant = Assistant(Settings(database=Path(folder) / "store.db"))
-        online = assistant.brain.name.startswith("groq")
-        facts = expected_facts(assistant.store)
-        lines = [f"Model: {assistant.brain.name}. Search: {assistant.retriever.mode}.", ""]
-
-        right_tools = right_facts = refused = fallbacks = 0
-        times = []
-        on_topic = [q for q in data["agent"] if q["tools"]]
+        if assistant.brain.name.startswith("groq"):
+            # The free plan allows about 10 requests and 8,000 tokens a minute for each model.
+            for api in (assistant.brain.chat, assistant.brain.checker):
+                api.min_gap, api.max_wait = 10, 90
+            print("This takes about 10 minutes, because it stays within Groq's free limit.\n")
+        done = ask_all(assistant, data["agent"])
+        if done is None:
+            sys.exit(1)
+        on_topic = [done[q["question"]] for q in data["agent"] if q["tools"]]
+        off_topic = [done[q["question"]] for q in data["agent"] if not q["tools"]]
         for q in data["agent"]:
-            result = assistant.ask(q["question"])
-            times.append(result.seconds)
-            fallbacks += result.mode != assistant.brain.name
-            if q["tools"]:
-                tools_ok = set(q["tools"]) <= set(result.tools)
-                fact_ok = simple(facts.get(q["fact"], q["fact"])) in simple(result.answer)
-                right_tools, right_facts, ok = right_tools + tools_ok, right_facts + fact_ok, tools_ok and fact_ok
-            else:
-                ok = NOT_FOUND in result.answer
-                refused += ok
-            if not ok:
-                print(f"MISS: {q['question']}\n      tools {result.tools} -> {result.answer[:110]!r}")
-            if online:
-                time.sleep(8)  # stay under the free-tier rate limit
-        lines += ["| Agent | Score |", "|---|---|",
-                  f"| Called the right tools | {right_tools}/{len(on_topic)} |",
-                  f"| Answer contains the true value | {right_facts}/{len(on_topic)} |",
-                  f"| Refused off-topic questions | {refused}/{len(data['agent']) - len(on_topic)} |",
-                  f"| Median time per question | {statistics.median(times):.2f}s |", ""]
-        if fallbacks:
-            lines += [f"WARNING: {fallbacks} questions fell back to offline mode. Rerun before quoting these.", ""]
+            a = done[q["question"]]
+            if not (a["tools_ok"] and a["answer_ok"]):
+                print(f"\nMISS: {q['question']}\n      tools {a['tools']} -> {a['answer'][:200]!r}")
+
+        lines = [f"Model: {assistant.brain.name}. Search: {assistant.retriever.mode}.", "",
+                 "| Agent | Score |", "|---|---|",
+                 f"| Called the right tools | {sum(a['tools_ok'] for a in on_topic)}/{len(on_topic)} |",
+                 f"| Answer contains the true value | {sum(a['answer_ok'] for a in on_topic)}/{len(on_topic)} |",
+                 f"| Refused off-topic questions | {sum(a['answer_ok'] for a in off_topic)}/{len(off_topic)} |", ""]
 
         retriever = assistant.retriever
         modes = ["keyword"] + (["vector", "hybrid"] if retriever.embedder else []) + (["best"] if retriever.reranker else [])
@@ -88,6 +113,7 @@ def main() -> None:
     report = "\n".join(lines)
     print("\n" + report)
     (ROOT / "eval/results.md").write_text("# Evaluation results\n\n" + report + "\n")
+    PROGRESS.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

@@ -42,33 +42,50 @@ class Decision:
     answer: str = ""
 
 
+class RateLimited(Exception):
+    """The provider's free limit is used up for longer than we are willing to wait."""
+
+
 class ChatAPI:
-    """Minimal client for the chat completions API, with retries for rate limits."""
+    """Minimal client for the chat completions API that respects rate limits."""
 
     def __init__(self, url: str, model: str, key: str = "", timeout: int = 60):
         self.url, self.model, self.timeout = f"{url}/chat/completions", model, timeout
         self.headers = {"Authorization": f"Bearer {key}"} if key else {}
+        self.min_gap = 0.0    # seconds between requests; the evaluation raises this
+        self.max_wait = 20.0  # longest wait after a "too many requests" reply
+        self._last = 0.0
 
-    def __call__(self, messages: list[dict], tools: list[dict] | None = None) -> dict:
-        body = {"model": self.model, "messages": messages, "temperature": 0, "max_tokens": 2000}
+    def __call__(self, messages: list[dict], tools: list[dict] | None = None, max_tokens: int = 1500) -> dict:
+        body = {"model": self.model, "messages": messages, "temperature": 0, "max_tokens": max_tokens}
         if tools:
             body["tools"] = tools
         if "gpt-oss" in self.model:
             body["reasoning_effort"] = "low"
         for attempt in range(4):
+            time.sleep(max(0.0, self._last + self.min_gap - time.monotonic()))
+            self._last = time.monotonic()
             reply = requests.post(self.url, json=body, headers=self.headers, timeout=self.timeout)
+            if reply.status_code == 429:
+                header = reply.headers.get("retry-after", "")
+                wait = float(header) + 0.5 if header.replace(".", "", 1).isdigit() else 5.0 * (attempt + 1)
+                if attempt == 3 or wait > self.max_wait:  # don't waste requests from the daily limit
+                    raise RateLimited(f"{self.model} has reached its free limit, try again in {wait / 60:.0f} min"
+                                      if wait >= 60 else f"{self.model} is busy, try again in {wait:.0f}s")
+                time.sleep(wait)
+                continue
             bad_tool_call = reply.status_code == 400 and "tool_use_failed" in reply.text
-            if attempt < 3 and (reply.status_code in (429, 500, 502, 503) or bad_tool_call):
-                wait = reply.headers.get("retry-after", "")
-                time.sleep(min(float(wait), 30) if wait.replace(".", "", 1).isdigit() else 2 ** attempt)
+            if attempt < 3 and (reply.status_code in (500, 502, 503) or bad_tool_call):
+                time.sleep(2 ** attempt)
                 continue
             reply.raise_for_status()
             return reply.json()["choices"][0]["message"]
 
 
 class LLMBrain:
-    def __init__(self, chat, name: str):
-        self.chat, self.name = chat, name
+    def __init__(self, chat, name: str, checker=None):
+        # The checker can be another model, so it doesn't mark its own work.
+        self.chat, self.name, self.checker = chat, name, checker or chat
 
     def decide(self, question: str, history: list, results: list[ToolResult], allow_tools: bool,
                correction: str = "") -> Decision:
@@ -105,7 +122,7 @@ class LLMBrain:
     def is_supported(self, question: str, answer: str, results: list[ToolResult]) -> bool:
         """A second look at the answer, before the merchant sees it."""
         data = "\n\n".join(f"{r.name}({json.dumps(r.args)}):\n{json.dumps(r.data, ensure_ascii=False)}" for r in results)
-        reply = self.chat([{"role": "user", "content":
+        reply = self.checker([{"role": "user", "content":
             "Check an answer against the data it was based on. Simple sums, differences and percentages worked out "
             "correctly from the data count as supported. Reply with one word: SUPPORTED or UNSUPPORTED.\n\n"
             f"Question: {question}\n\nData:\n{data}\n\nAnswer:\n{answer}"}])
@@ -121,7 +138,8 @@ def load_brain(settings: Settings):
         if not settings.groq_api_key:
             raise ValueError("LLM_PROVIDER is groq but GROQ_API_KEY is empty")
         api = ChatAPI("https://api.groq.com/openai/v1", settings.groq_model, settings.groq_api_key)
-        return LLMBrain(api, f"groq / {settings.groq_model}")
+        checker = ChatAPI("https://api.groq.com/openai/v1", settings.groq_check_model, settings.groq_api_key)
+        return LLMBrain(api, f"groq / {settings.groq_model}", checker)
     if provider == "ollama":
         return LLMBrain(ChatAPI(f"{settings.ollama_url}/v1", settings.ollama_model, timeout=180),
                         f"ollama / {settings.ollama_model}")
